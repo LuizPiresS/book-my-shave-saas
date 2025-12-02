@@ -1,0 +1,45 @@
+services:
+  db:
+    build: .docker/postgres
+    container_name: ${CONTAINER_NAME}-db
+    restart: always
+    tty: true
+    ports:
+      - '127.0.0.1:${DB_PORT}:5432' # Bind to localhost only for better security
+    volumes:
+      - postgres_data:/var/lib/postgresql # Mapeia para o diretório pai
+    environment:
+      - POSTGRES_USER=${DB_USER}
+      - POSTGRES_PASSWORD=${DB_PASS}
+      - POSTGRES_DB=${DB_NAME}
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${DB_USER} -d ${DB_NAME}']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - app-network
+
+  redis:
+    container_name: ${CONTAINER_NAME}-redis
+    image: redis:alpine
+    ports:
+      - '127.0.0.1:6379:6379' # Bind to localhost only
+    volumes:
+      - redis_data:/data # Usa um volume nomeado para persistência do Redis
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - app-network
+
+networks:
+  app-network:
+    driver: bridge
+
+# Define os volumes nomeados que serão gerenciados pelo Docker
+volumes:
+  postgres_data:
+  redis_data:

@@ -1,0 +1,53 @@
+Prisma schema loaded from prisma/schema.prisma
+Datasource "db": PostgreSQL database "golden-tiger-777-backend", schema "public" at "db:5432"
+
+- Drift detected: Your database schema is not in sync with your migration history.
+
+The following is a summary of the differences between the expected database schema given your migrations files, and the actual schema of the database.
+
+It should be understood as the set of changes to get from the expected schema to the actual schema.
+
+[+] Added enums
+  - GameType
+  - PixKeyType
+  - TransactionType
+  - Volatility
+
+[+] Added tables
+  - _RoleToUser
+  - games
+  - profiles
+  - roles
+  - transactions
+  - users
+  - wallets
+
+[*] Changed the `_RoleToUser` table
+  [+] Added index on columns (B)
+
+[*] Changed the `games` table
+  [+] Added unique index on columns (name)
+
+[*] Changed the `profiles` table
+  [+] Added index on columns (userId)
+  [+] Added unique index on columns (userId)
+
+[*] Changed the `roles` table
+  [+] Added unique index on columns (name)
+
+[*] Changed the `transactions` table
+  [+] Added index on columns (game_id)
+  [+] Added index on columns (wallet_id)
+
+[*] Changed the `users` table
+  [+] Added unique index on columns (email)
+
+[*] Changed the `wallets` table
+  [+] Added unique index on columns (userId)
+
+- The following migration(s) are applied to the database but missing from the local migrations directory: 20250731123018_init, 20250731141419_add_wallet, 20250731150427_add_games, 20250801114648_add_config_to_game, 20250801124212_add_transaction, 20250801131630_add_game_type, 20250801135924_teste
+
+We need to reset the "public" schema at "db:5432"
+
+You may use prisma migrate reset to drop the development database.
+All data will be lost.

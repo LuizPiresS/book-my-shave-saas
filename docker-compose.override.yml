@@ -1,0 +1,33 @@
+services:
+  app:
+    build: .
+    entrypoint: .docker/entrypoint.sh
+    container_name: ${CONTAINER_NAME}-app
+    ports:
+      - '${APP_PORT}:3000'
+      - '5556:5555'
+      - '9229:9229'
+    volumes:
+      - .:/home/node/app
+    environment:
+      - MAIL_FROM=${MAIL_FROM}
+      - DATABASE_URL=postgresql://${DB_USER}:${DB_PASS}@${DB_HOST}:${DB_PORT}/${DB_NAME}?schema=${DB_SCHEMA}
+      - REDIS_HOST=${REDIS_HOST}
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      maildev:
+        condition: service_started
+    networks:
+      - app-network
+
+  maildev:
+    image: maildev/maildev
+    container_name: ${CONTAINER_NAME}-maildev
+    ports:
+      - '1080:1080' # Web UI para ver os e-mails
+      - '1025:1025' # Porta SMTP para a aplicação se conectar
+    networks:
+      - app-network

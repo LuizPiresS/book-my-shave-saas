@@ -1,0 +1,33 @@
+services:
+  app:
+    # Constrói a imagem usando o Dockerfile de produção.
+    build:
+      context: .
+      dockerfile: Dockerfile.prod
+    # Remove o entrypoint de desenvolvimento.
+    entrypoint: []
+    # Define o ambiente como produção.
+    environment:
+      - NODE_ENV=production
+      # Em produção, as senhas e chaves devem vir de um "secret manager".
+      - JWT_SECRET=${JWT_SECRET}
+      - MAIL_HOST=${MAIL_HOST}
+      - MAIL_PORT=${MAIL_PORT}
+      - MAIL_USER=${MAIL_USER}
+      - MAIL_PASS=${MAIL_PASS}
+      - FRONTEND_URL=${FRONTEND_URL}
+      - BASE_URL=${BASE_URL}
+      - DATABASE_URL=postgresql://${DB_USER}:${DB_PASS}@${DB_HOST}:${DB_PORT}/${DB_NAME}?schema=${DB_SCHEMA}
+      - REDIS_HOST=${REDIS_HOST}
+    # Remove a porta de debug.
+    ports:
+      - '${APP_PORT}:3000'
+    # Remove o volume do código-fonte. A imagem já é autocontida.
+    volumes: []
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - app-network

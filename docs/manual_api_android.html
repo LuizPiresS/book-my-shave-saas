@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manual da API Golden Tiger 777 para Desenvolvimento Android</title>
+  <style>
+      body {
+          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+          line-height: 1.6;
+          color: #24292f;
+          background-color: #ffffff;
+          margin: 0;
+      }
+      .sidebar {
+          position: fixed;
+          top: 0;
+          left: 0;
+          width: 260px;
+          height: 100vh;
+          background-color: #f6f8fa;
+          border-right: 1px solid #d0d7de;
+          padding: 20px;
+          overflow-y: auto;
+      }
+      .sidebar h2 {
+          margin-top: 0;
+          font-size: 1.2em;
+          border-bottom: 1px solid #d0d7de;
+          padding-bottom: 10px;
+      }
+      .sidebar ul {
+          list-style: none;
+          padding: 0;
+      }
+      .sidebar li a {
+          display: block;
+          padding: 8px 10px;
+          color: #24292f;
+          text-decoration: none;
+          border-radius: 6px;
+      }
+      .sidebar li a:hover {
+          background-color: #e1e4e8;
+      }
+      .content {
+          margin-left: 300px;
+          padding: 30px;
+          max-width: 850px;
+      }
+      h1, h2, h3, h4 {
+          border-bottom: 1px solid #d0d7de;
+          padding-bottom: 0.3em;
+          margin-top: 24px;
+          margin-bottom: 16px;
+          font-weight: 600;
+      }
+      h1 { font-size: 2.2em; }
+      h2 { font-size: 1.8em; }
+      h3 { font-size: 1.4em; }
+      h4 { font-size: 1.2em; }
+      p, li { margin-bottom: 16px; }
+      strong { font-weight: 600; }
+      pre {
+          background-color: #f6f8fa;
+          border-radius: 6px;
+          padding: 16px;
+          overflow: auto;
+          font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
+          font-size: 85%;
+          line-height: 1.45;
+      }
+      code {
+          font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
+          font-size: 85%;
+          background-color: rgba(175,184,193,0.2);
+          border-radius: 6px;
+          padding: 0.2em 0.4em;
+      }
+      pre > code {
+          padding: 0; margin: 0; background-color: transparent; border-radius: 0; border: 0;
+      }
+      table {
+          border-collapse: collapse;
+          width: 100%;
+          margin-bottom: 16px;
+          display: block;
+          overflow: auto;
+      }
+      th, td {
+          border: 1px solid #d0d7de;
+          padding: 8px 12px;
+          text-align: left;
+      }
+      thead {
+          background-color: #f6f8fa;
+          font-weight: 600;
+      }
+      .badge {
+          padding: 0.2em 0.6em;
+          border-radius: 1em;
+          font-size: 0.8em;
+          font-weight: 600;
+          color: white;
+      }
+      .badge.post { background-color: #49cc90; } /* Verde */
+      .badge.get { background-color: #61affe; }
+      .badge.put { background-color: #0d6efd; } /* Azul */
+      .badge.patch { background-color: #fca130; }
+      .badge.delete { background-color: #f93e3e; }
+      .badge.auth { background-color: #a371f7; margin-left: 10px; }
+      .badge.public { background-color: #6e7781; margin-left: 10px; }
+  </style>
+</head>
+<body>
+
+<div class="sidebar">
+  <h2>Golden Tiger API</h2>
+  <ul>
+    <li><a href="#introducao">Introdução</a></li>
+    <li><a href="#autenticacao">Autenticação</a></li>
+    <li><a href="#usuarios">Usuários e Jogadores</a></li>
+    <li><a href="#carteiras">Carteira (Wallet)</a></li>
+    <li><a href="#jogos">Jogos</a></li>
+    <li><a href="#afiliados">Programa de Afiliados</a></li>
+    <li><a href="#erros">Tratamento de Erros</a></li>
+  </ul>
+</div>
+
+<div class="content">
+  <h1 id="introducao">Manual da API para App Android</h1>
+  <p>Este documento detalha os endpoints e fluxos da API do Golden Tiger 777, servindo como guia para o desenvolvimento do aplicativo Android.</p>
+  <p><strong>URL Base da API:</strong> A URL base para todas as chamadas em ambiente de desenvolvimento é <code>http://localhost:3000</code>. Este valor deve ser configurável no app.</p>
+
+  <h2 id="autenticacao">Fluxo de Autenticação</h2>
+  <p>A API utiliza <strong>JSON Web Tokens (JWT)</strong> para proteger os endpoints. O fluxo padrão é: <strong>Registrar -> Ativar Conta -> Login -> Acessar Rotas Protegidas</strong>.</p>
+
+  <h4>1. Registrar Novo Usuário</h4>
+  <p><span class="badge post">POST</span> <code>/users</code> <span class="badge public">PÚBLICO</span></p>
+  <p>Cria uma nova conta de jogador. Um e-mail de ativação é enviado para o endereço fornecido.</p>
+  <strong>Corpo da Requisição (JSON):</strong>
+  <pre><code class="language-json">{
+  "email": "jogador.novo@email.com",
+  "password": "senhaForte123",
+  "cpf": "11122233344",
+  "deviceFingerprint": "a1b2c3d4e5f6g7h8i9j0",
+  "referralCode": "CODIGOAMIGO"
+}</code></pre>
+  <p><strong>Importante:</strong> O campo <code>deviceFingerprint</code> é obrigatório e deve ser gerado no app usando a biblioteca <a href="https://github.com/fingerprintjs/fingerprintjs" target="_blank">FingerprintJS</a> para previnir fraudes.</p>
+  <strong>Resposta de Sucesso (200 OK):</strong>
+  <pre><code class="language-json">{
+  "message": "Registro realizado com sucesso. Verifique seu e-mail para ativar sua conta."
+}</code></pre>
+
+  <h4>2. Ativar a Conta</h4>
+  <p><span class="badge get">GET</span> <code>/users/activate/:token</code> <span class="badge public">PÚBLICO</span></p>
+  <p>Endpoint acessado através do link enviado por e-mail. No app, isso pode ser tratado via <em>Deep Linking</em>. O app intercepta o link e faz a chamada para este endpoint para ativar a conta.</p>
+  <strong>Resposta de Sucesso (200 OK):</strong>
+  <pre><code class="language-json">{
+  "message": "Conta ativada com sucesso! Você já pode fazer login."
+}</code></pre>
+
+  <h4>3. Reenviar E-mail de Ativação</h4>
+  <p><span class="badge post">POST</span> <code>/users/resend-activation</code> <span class="badge public">PÚBLICO</span></p>
+  <p>Caso o usuário não tenha recebido o e-mail de ativação, este endpoint permite solicitar um novo. Para evitar abuso, este endpoint tem um limite de uso restrito (ex: 2 vezes a cada 5 minutos).</p>
+  <strong>Corpo da Requisição (JSON):</strong>
+  <pre><code class="language-json">{
+  "email": "jogador.esquecido@email.com"
+}</code></pre>
+  <strong>Resposta de Sucesso (200 OK):</strong>
+  <pre><code class="language-json">{
+  "message": "Se uma conta com este e-mail existir e não estiver ativa, um novo link de ativação foi enviado."
+}</code></pre>
+  <p><strong>Nota de Segurança:</strong> A resposta é sempre a mesma, independentemente de o e-mail existir ou já estar ativo. Isso é intencional para impedir que atacantes descubram quais e-mails estão cadastrados na plataforma.</p>
+
+
+  <h4>4. Realizar Login</h4>
+  <p><span class="badge post">POST</span> <code>/auth/login</code> <span class="badge public">PÚBLICO</span></p>
+  <p>Autentica um usuário com e-mail e senha e retorna um token JWT.</p>
+  <strong>Corpo da Requisição (JSON):</strong>
+  <pre><code class="language-json">{
+  "email": "jogador.ativo@email.com",
+  "password": "senhaForte123"
+}</code></pre>
+  <strong>Resposta de Sucesso (200 OK):</strong>
+  <pre><code class="language-json">{
+  "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "refreshToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+}</code></pre>
+  <p><strong>Como usar:</strong> O <code>accessToken</code> deve ser enviado no cabeçalho <code>Authorization</code> de todas as requisições protegidas. O <code>refreshToken</code> deve ser armazenado de forma segura para ser usado para renovar o token de acesso.</p>
+  <pre><code>Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...</code></pre>
+
+  <h4>5. Renovar Token de Acesso</h4>
+  <p><span class="badge post">POST</span> <code>/auth/refresh</code> <span class="badge auth">AUTH</span></p>
+  <p>Quando o <code>accessToken</code> expirar, envie o <code>refreshToken</code> para este endpoint para obter um novo par de tokens.</p>
+  <p><strong>Importante:</strong> O <code>refreshToken</code> deve ser enviado no cabeçalho <code>Authorization</code>, da mesma forma que o <code>accessToken</code>.</p>
+  <strong>Resposta de Sucesso (200 OK):</strong>
+  <pre><code class="language-json">{
+  "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9... (novo)",
+  "refreshToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9... (novo)"
+}</code></pre>
+
+  <h4>6. Realizar Logout</h4>
+  <p><span class="badge post">POST</span> <code>/auth/logout</code> <span class="badge auth">AUTH</span></p>
+  <p>Invalida o <code>refreshToken</code> do usuário, efetivamente desconectando a sessão. Requer um <code>accessToken</code> válido.</p>
+  <strong>Resposta de Sucesso (200 OK):</strong>
+  <p>Nenhum corpo na resposta, apenas o status 200.</p>
+
+  <hr />
+
+  <h2 id="perfis">Perfil do Usuário</h2>
+  <p>Gerenciamento dos dados pessoais do jogador (KYC).</p>
+
+  <h4>Buscar Perfil do Usuário</h4>
+  <p><span class="badge get">GET</span> <code>/profiles/me</code> <span class="badge auth">AUTH</span></p>
+  <p>Retorna os dados do perfil do usuário logado.</p>
+  <strong>Resposta de Sucesso (200 OK):</strong>
+  <pre><code class="language-json">{
+  "id": "c1b2a3d4-...",
+  "userId": "a1b2c3d4-...",
+  "fullName": "João da Silva",
+  "dateOfBirth": "1990-01-15T00:00:00.000Z",
+  "phoneNumber": "+5511999998888",
+  "addressLine1": "Rua Principal, 123",
+  "city": "São Paulo",
+  "state": "SP",
+  "zipCode": "01001-000",
+  "country": "Brasil"
+}</code></pre>
+
+  <h4>Criar ou Atualizar Perfil</h4>
+  <p><span class="badge put">PUT</span> <code>/profiles/me</code> <span class="badge auth">AUTH</span></p>
+  <p>Cria ou atualiza os dados do perfil do usuário. Todos os campos são opcionais, envie apenas os que deseja alterar.</p>
+  <strong>Corpo da Requisição (JSON):</strong>
+  <pre><code class="language-json">{
+  "fullName": "João de Souza Silva",
+  "phoneNumber": "+5511912345678"
+}</code></pre>
+  <strong>Resposta de Sucesso (200 OK):</strong>
+  <p>Retorna o objeto completo do perfil atualizado, no mesmo formato do <code>GET /profiles/me</code>.</p>
+
+  <h2 id="carteiras">Carteira (Wallet)</h2>
+  <p>Gerenciamento do saldo, saques e bônus do jogador.</p>
+
+  <h4>Criar um Depósito PIX</h4>
+  <p><span class="badge post">POST</span> <code>/deposits</code> <span class="badge auth">AUTH</span></p>
+  <p>Gera uma nova cobrança PIX para que o jogador possa realizar um depósito.</p>
+  <strong>Corpo da Requisição (JSON):</strong>
+  <pre><code class="language-json">{
+  "amount": 100.00
+}</code></pre>
+  <strong>Resposta de Sucesso (201 Created):</strong>
+  <pre><code class="language-json">{
+  "chargeId": "pay_123456789",
+  "qrCodeImage": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUg...",
+  "qrCodePayload": "00020126580014br.gov.bcb.pix..."
+}</code></pre>
+  <p><strong>Como usar:</strong> O app deve exibir o <code>qrCodeImage</code> para o usuário escanear e fornecer um botão para copiar o <code>qrCodePayload</code> (PIX Copia e Cola).</p>
+
+  <h4>Listar Histórico de Depósitos</h4>
+  <p><span class="badge get">GET</span> <code>/deposits/me</code> <span class="badge auth">AUTH</span></p>
+  <p>Retorna uma lista paginada do histórico de depósitos do jogador logado.</p>
+  <strong>Parâmetros de Query:</strong>
+  <ul>
+    <li><code>page</code> (opcional): Número da página. Padrão: <code>1</code>.</li>
+    <li><code>limit</code> (opcional): Itens por página. Padrão: <code>10</code>.</li>
+  </ul>
+  <strong>Resposta de Sucesso (200 OK):</strong>
+  <pre><code class="language-json">{
+  "data": [
+    {
+      "id": "a1b2c3d4-...",
+      "amount": "100.00",
+      "status": "CONFIRMED",
+      "createdAt": "2023-10-27T10:00:00.000Z"
+    }
+  ],
+  "total": 1,
+  "page": 1,
+  "limit": 10
+}</code></pre>
+
+  <h4>Buscar Detalhes da Carteira</h4>
+  <p><span class="badge get">GET</span> <code>/wallets/me</code> <span class="badge auth">AUTH</span></p>
+  <p>Retorna os saldos e informações da carteira do usuário logado.</p>
+  <strong>Resposta de Sucesso (200 OK):</strong>
+  <pre><code class="language-json">{
+  "id": "d1e2f3a4-...",
+  "realBalance": "100.50",
+  "bonusBalance": "25.00",
+  "pixKeyType": "CPF",
+  "pixKey": "11122233344"
+}</code></pre>
+
+  <h4>Atualizar Dados da Carteira</h4>
+  <p><span class="badge patch">PATCH</span> <code>/wallets/me</code> <span class="badge auth">AUTH</span></p>
+  <p>Permite ao usuário atualizar informações da sua carteira, como a chave PIX para saques.</p>
+  <strong>Corpo da Requisição (JSON):</strong>
+  <pre><code class="language-json">{
+  "pixKeyType": "EMAIL",
+  "pixKey": "jogador.novo@email.com"
+}</code></pre>
+  <p>Os tipos de chave PIX (<code>pixKeyType</code>) possíveis são: <code>CPF</code>, <code>CNPJ</code>, <code>EMAIL</code>, <code>PHONE</code>, <code>RANDOM</code>.</p>
+  <strong>Resposta de Sucesso (200 OK):</strong>
+  <p>Retorna o objeto completo da carteira atualizada, no mesmo formato de <code>GET /wallets/me</code>.</p>
+
+  <h4>Buscar Resumo Financeiro</h4>
+  <p><span class="badge get">GET</span> <code>/wallets/me/summary</code> <span class="badge auth">AUTH</span></p>
+  <p>Retorna um resumo dos totais movimentados pelo jogador.</p>
+  <strong>Resposta de Sucesso (200 OK):</strong>
+  <pre><code class="language-json">{
+  "totalDeposits": "500.00",
+  "totalWithdrawals": "150.00",
+  "totalBets": "2500.00",
+  "totalWins": "2450.50"
+}</code></pre>
+
+  <h4>Definir Senha de Saque</h4>
+  <p><span class="badge post">POST</span> <code>/wallets/me/set-withdrawal-password</code> <span class="badge auth">AUTH</span></p>
+  <p>Permite ao usuário definir uma senha numérica de 6 dígitos para saques. Requer a senha de login para confirmação.</p>
+  <strong>Corpo da Requisição (JSON):</strong>
+  <pre><code class="language-json">{
+  "currentPassword": "senhaDeLoginAtual",
+  "newWithdrawalPassword": "123456"
+}</code></pre>
+  <strong>Resposta de Sucesso:</strong> 204 No Content.
+
+  <h4>Solicitar Saque</h4>
+  <p><span class="badge post">POST</span> <code>/wallets/me/request-withdrawal</code> <span class="badge auth">AUTH</span></p>
+  <p>Inicia uma solicitação de saque do saldo real.</p>
+  <strong>Corpo da Requisição (JSON):</strong>
+  <pre><code class="language-json">{
+  "amount": 50.00,
+  "withdrawalPassword": "123456"
+}</code></pre>
+  <strong>Resposta de Sucesso:</strong> 204 No Content.
+
+  <h2 id="jogos">Jogos</h2>
+  <p>Endpoints para listar jogos e executar jogadas.</p>
+
+  <h4>Listar Jogos Disponíveis</h4>
+  <p><span class="badge get">GET</span> <code>/games</code> <span class="badge auth">AUTH</span></p>
+  <p>Retorna uma lista de todos os jogos ativos na plataforma.</p>
+  <strong>Resposta de Sucesso (200 OK):</strong>
+  <pre><code class="language-json">[
+  {
+    "id": "a1b2c3d4-...",
+    "name": "Fortune Tiger",
+    "description": "Um emocionante caça-níquel 3x3...",
+    "rtp": "96.71",
+    "type": "SLOT",
+    "volatility": "MEDIUM",
+    "thumbnailUrl": "https://assets.example.com/games/fortune-tiger-thumb.png"
+  }
+]</code></pre>
+
+  <h4>Executar uma Jogada</h4>
+  <p><span class="badge post">POST</span> <code>/games/:gameId/play</code> <span class="badge auth">AUTH</span></p>
+  <p>Endpoint central para realizar uma aposta em um jogo específico.</p>
+  <strong>Parâmetro de URL:</strong>
+  <ul><li><code>:gameId</code>: O ID do jogo obtido na listagem.</li></ul>
+  <strong>Corpo da Requisição (JSON):</strong>
+  <pre><code class="language-json">{
+  "betAmount": 2.00,
+  "clientSeed": "string-aleatoria-gerada-pelo-app"
+}</code></pre>
+  <strong>Resposta de Sucesso (200 OK):</strong>
+  <pre><code class="language-json">{
+  "gridSymbols": ["💎", "🍊", "🐯", "💎", "🐯", "💎", "💰", "💰", "💰"],
+  "totalWin": 50.00,
+  "winningPaylines": [
+    { "line": [6, 7, 8], "symbol": "💰" }
+  ],
+  "wallet": {
+    "realBalance": "148.50",
+    "bonusBalance": "25.00"
+  }
+}</code></pre>
+
+  <h2 id="afiliados">Programa de Afiliados</h2>
+  <p>Endpoints para que jogadores se tornem afiliados.</p>
+
+  <h4>Registrar-se como Afiliado</h4>
+  <p><span class="badge post">POST</span> <code>/affiliates/register</code> <span class="badge auth">AUTH</span></p>
+  <p>Converte o usuário logado em um afiliado. Pode haver regras de negócio, como um depósito mínimo, que precisam ser cumpridas.</p>
+  <strong>Resposta de Sucesso (201 Created):</strong>
+  <pre><code class="language-json">{
+  "id": "f1e2d3c4-...",
+  "userId": "cfa8c9c8-...",
+  "referralCode": "JOGADORNOVO1A2B",
+  "commissionRate": "0.2500",
+  "isActive": true
+}</code></pre>
+
+  <h2 id="erros">Tratamento de Erros</h2>
+  <p>A API retorna códigos de status HTTP padrão e uma mensagem de erro clara em formato JSON.</p>
+  <strong>Formato Padrão de Erro:</strong>
+  <pre><code class="language-json">{
+  "message": "Mensagem descritiva do erro.",
+  "error": "Nome do Erro HTTP",
+  "statusCode": 4xx_ou_5xx
+}</code></pre>
+  <strong>Códigos Comuns:</strong>
+  <ul>
+    <li><code>400 Bad Request</code>: Dados inválidos na requisição (ex: CPF com formato errado).</li>
+    <li><code>401 Unauthorized</code>: Token JWT ausente, inválido ou expirado.</li>
+    <li><code>403 Forbidden</code>: O usuário não tem permissão para acessar o recurso (ex: auto-referência).</li>
+    <li><code>404 Not Found</code>: O recurso solicitado não foi encontrado.</li>
+    <li><code>409 Conflict</code>: Conflito de dados (ex: e-mail ou CPF já em uso).</li>
+    <li><code>422 Unprocessable Entity</code>: A requisição é válida, mas viola uma regra de negócio (ex: saldo insuficiente).</li>
+    <li><code>500 Internal Server Error</code>: Erro inesperado no servidor.</li>
+  </ul>
+</div>
+
+</body>
+</html>

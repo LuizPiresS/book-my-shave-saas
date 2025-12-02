@@ -1,0 +1,266 @@
+generator client {
+  provider        = "prisma-client-js"
+  seed            = "ts-node prisma/seeds/seed.ts"
+  binaryTargets   = ["native", "debian-openssl-3.0.x"]
+  previewFeatures = ["fullTextSearchPostgres"]
+}
+
+datasource db {
+  provider     = "postgresql"
+  url          = env("DATABASE_URL")
+  relationMode = "prisma"
+}
+
+enum PixKeyType {
+  CPF
+  CNPJ
+  EMAIL
+  PHONE
+  RANDOM // Chave Aleatória
+}
+
+enum Volatility {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum GameType {
+  SLOT // Caça-níquel
+  // Futuramente: CRASH, ROULETTE, etc.
+}
+
+enum BonusStatus {
+  ACTIVE
+  COMPLETED
+  EXPIRED
+  FORFEITED
+}
+
+enum TransactionType {
+  DEPOSIT
+  WITHDRAWAL
+  BET
+  WIN
+  BONUS // Novo tipo de transação para registrar a concessão de bônus
+  BONUS_CONVERSION
+  BONUS_FORFEIT // Bônus perdido devido a um saque ou expiração
+}
+
+// Tabela para o livro-razão financeiro
+model Transaction {
+  id             String          @id @default(uuid()) @db.Uuid
+  walletId       String          @map("wallet_id") @db.Uuid
+  gatewayChargeId String?         @unique @map("gateway_charge_id") // ID da cobrança no gateway (Asaas, etc.)
+  gameId         String?         @map("game_id") @db.Uuid // Opcional, para depósitos/saques
+  type           TransactionType
+  amount         Decimal         @db.Decimal(12, 2)
+  description    String
+  /// Campo para armazenar dados extras, como detalhes de uma jogada ou provas de auditoria.
+  metadata       Json?
+  // Campos para Provably Fair Gaming
+  // Armazenados diretamente para facilitar a indexação e consulta, se necessário.
+  // O hash é mostrado ao jogador ANTES da aposta.
+  serverSeedHash String?         @map("server_seed_hash")
+  // A semente do servidor é revelada APÓS a aposta.
+  serverSeed     String?         @map("server_seed")
+  // A semente do cliente é fornecida pelo jogador.
+  clientSeed     String?         @map("client_seed")
+  nonce          Int?
+  createdAt      DateTime        @default(now())
+
+  wallet Wallet @relation(fields: [walletId], references: [id])
+  game   Game?  @relation(fields: [gameId], references: [id])
+
+  @@index([walletId])
+  @@index([gameId])
+  @@map("transactions")
+}
+
+model Role {
+  id          String  @id @default(uuid()) @db.Uuid
+  name        String  @unique
+  description String?
+
+  users User[]
+
+  // --- Campos de Controle ---
+  isDeleted Boolean @default(false)
+  isActive  Boolean @default(true) // Faz mais sentido um novo registro começar ativo
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("roles")
+}
+
+model User {
+  id                String    @id @default(uuid()) @db.Uuid
+  email             String    @unique
+  cpf               String    @unique
+  password          String
+  isDeleted         Boolean   @default(false)
+  isActive          Boolean   @default(false) // O usuário só se torna ativo após a verificação do e-mail.
+  activationToken   String?   @unique @map("activation_token")
+  emailVerifiedAt   DateTime? @map("email_verified_at")
+  hasFilledProfile  Boolean   @default(false) @map("has_filled_profile")
+  refreshToken      String?   @map("refresh_token")
+  // Armazena a impressão digital do dispositivo/navegador do usuário no momento do registro.
+  deviceFingerprint String?   @map("device_fingerprint")
+
+  profile      UserProfile?
+  // Relação com o afiliado que indicou este usuário
+  referredById String?    @map("referred_by_id") @db.Uuid
+  referredBy   Affiliate? @relation("ReferredUsers", fields: [referredById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  roles Role[]
+
+  createdAt DateTime   @default(now()) @map("created_at")
+  updatedAt DateTime   @updatedAt @map("updated_at")
+  Wallet    Wallet?
+  Affiliate Affiliate? @relation("UserAffiliate")
+  auditLogs AuditLog[]
+
+  @@index([referredById])
+  @@map("users")
+}
+
+model UserProfile {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @unique @map("user_id") @db.Uuid
+  fullName    String?   @map("full_name")
+  dateOfBirth DateTime? @map("date_of_birth") @db.Date
+  phoneNumber String?   @map("phone_number")
+  addressLine1 String?   @map("address_line_1")
+  addressLine2 String?   @map("address_line_2")
+  city        String?
+  state       String? // Estado ou Província
+  zipCode     String?   @map("zip_code")
+  country     String?
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("user_profiles")
+}
+
+model Wallet {
+  id                 String      @id @default(uuid()) @db.Uuid
+  // Dividimos o saldo em real e bônus para regras de negócio mais claras.
+  realBalance        Decimal     @default(0.00) @map("real_balance") @db.Decimal(12, 2)
+  withdrawalLockedBalance Decimal  @default(0.00) @map("withdrawal_locked_balance") @db.Decimal(12, 2)
+  bonusBalance       Decimal     @default(0.00) @map("bonus_balance") @db.Decimal(12, 2)
+  pixKeyType         PixKeyType? // O tipo da chave PIX (opcional inicialmente).
+  withdrawalPassword String?     @map("withdrawal_password") // Hash da senha de 6 dígitos para saques.
+  pixKey             String? // A chave PIX em si (opcional inicialmente).
+
+  // Relação um-para-um com o usuário.
+  userId String @unique @db.Uuid
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  Transaction Transaction[]
+  ActiveBonus ActiveBonus[]
+
+  @@map("wallets")
+}
+
+model Game {
+  id           String     @id @default(uuid()) @db.Uuid
+  name         String     @unique
+  description  String
+  rtp          Decimal    @db.Decimal(5, 2) // Return to Player (ex: 96.50)
+  type         GameType // O tipo do jogo, para o motor saber qual lógica usar.
+  volatility   Volatility
+  thumbnailUrl String     @map("thumbnail_url")
+  isActive     Boolean    @default(true)
+  config       Json // Campo para armazenar a configuração específica do jogo (paytable, reels, etc.)
+
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  Transaction Transaction[]
+
+  @@map("games")
+}
+
+model Affiliate {
+  id     String @id @default(uuid()) @db.Uuid
+  userId String @unique @map("user_id") @db.Uuid
+  user   User   @relation("UserAffiliate", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  referralCode   String   @unique @map("referral_code")
+  commissionRate Decimal  @default(0.25) @map("commission_rate") @db.Decimal(5, 4) // ex: 0.2500 for 25%
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  referredUsers     User[]             @relation("ReferredUsers")
+  commissionReports CommissionReport[]
+
+  @@map("affiliates")
+}
+
+model CommissionReport {
+  id          String    @id @default(uuid()) @db.Uuid
+  affiliateId String    @map("affiliate_id") @db.Uuid
+  affiliate   Affiliate @relation(fields: [affiliateId], references: [id])
+  startDate   DateTime  @map("start_date")
+  endDate     DateTime  @map("end_date")
+
+  // Componentes para transparência no cálculo
+  totalBets          Decimal @map("total_bets") @db.Decimal(12, 2)
+  totalWins          Decimal @map("total_wins") @db.Decimal(12, 2)
+  grossGamingRevenue Decimal @map("gross_gaming_revenue") @db.Decimal(12, 2)
+  bonusCost          Decimal @map("bonus_cost") @db.Decimal(12, 2)
+  fees               Decimal @default(0.00) @map("fees") @db.Decimal(12, 2)
+  netGamingRevenue   Decimal @map("net_gaming_revenue") @db.Decimal(12, 2)
+
+  commissionRate   Decimal @map("commission_rate") @db.Decimal(5, 4)
+  commissionEarned Decimal @map("commission_earned") @db.Decimal(12, 2)
+
+  createdAt DateTime @default(now())
+
+  @@index([affiliateId])
+  @@map("commission_reports")
+}
+
+model ActiveBonus {
+  id               String      @id @default(uuid()) @db.Uuid
+  walletId         String      @unique @map("wallet_id") @db.Uuid // Um bônus ativo por vez para simplificar
+  initialAmount    Decimal     @map("initial_amount") @db.Decimal(12, 2)
+  wagerRequirement Decimal     @map("wager_requirement") @db.Decimal(12, 2) // Valor total a ser apostado
+  wageredAmount    Decimal     @default(0.00) @map("wagered_amount") @db.Decimal(12, 2) // Progresso atual
+  status           BonusStatus @default(ACTIVE)
+  expiresAt        DateTime    @map("expires_at")
+  grantedAt        DateTime    @default(now()) @map("granted_at")
+  completedAt      DateTime?   @map("completed_at")
+
+  wallet Wallet @relation(fields: [walletId], references: [id])
+
+  @@map("active_bonuses")
+}
+
+model AuditLog {
+  id            String    @id @default(uuid()) @db.Uuid
+  // O tenantId é útil para futuras arquiteturas multi-tenant.
+  tenantId      String?   @map("tenant_id")
+  // O userId é opcional, pois algumas ações podem ser do sistema.
+  userId        String?   @map("user_id") @db.Uuid
+  action        String // Ação realizada (ex: USER_LOGIN, GAME_PLAY)
+  level         String    @default("INFO") // Nível do log (INFO, WARN, ERROR, CRITICAL)
+  details       Json? // Detalhes extras em formato JSON
+  correlationId String?   @map("correlation_id") // Para rastrear uma requisição completa
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  // Relação opcional com o usuário
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([action])
+  @@index([level])
+  @@index([correlationId])
+  @@map("audit_logs")
+}

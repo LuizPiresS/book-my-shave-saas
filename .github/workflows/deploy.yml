@@ -1,0 +1,39 @@
+# Nome do workflow que aparecerá na aba "Actions" do GitHub
+name: Deploy to Production
+
+# Gatilho: este workflow será executado sempre que houver um push na branch 'main'
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    # Nome do job
+    name: Deploy Application
+    # Indica que este job deve rodar em um runner auto-hospedado
+    runs-on: self-hosted
+
+    steps:
+      # 1. Clona o repositório para a versão mais recente
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # 2. Cria o arquivo .env a partir de um secret do GitHub
+      # Isso é mais seguro do que manter o arquivo no servidor.
+      - name: Create .env file
+        run: echo "${{ secrets.ENV_PRODUCTION_FILE }}" > .env
+
+      # 3. Constrói e sobe os contêineres em modo de produção
+      # O --remove-orphans garante que contêineres antigos (como o maildev) sejam removidos.
+      - name: Build and Deploy Docker Containers
+        run: docker-compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build --remove-orphans
+
+      # 4. Executa as migrações do banco de dados
+      - name: Run Database Migrations
+        run: docker-compose -f docker-compose.yml -f docker-compose.prod.yml exec app npx prisma migrate deploy
+
+      # 5. Limpa imagens Docker antigas e não utilizadas para economizar espaço
+      - name: Clean up old Docker images
+        if: always() # Executa mesmo que os passos anteriores falhem
+        run: docker image prune -af

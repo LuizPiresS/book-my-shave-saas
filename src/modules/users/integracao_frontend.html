@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Documentação Frontend: Integração do Device Fingerprint</title>
+  <style>
+      body {
+          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+          line-height: 1.6;
+          color: #24292f;
+          background-color: #ffffff;
+          margin: 0;
+          padding: 30px;
+      }
+      .container {
+          max-width: 800px;
+          margin: 0 auto;
+      }
+      h1, h3 {
+          border-bottom: 1px solid #d0d7de;
+          padding-bottom: 0.3em;
+          margin-top: 24px;
+          margin-bottom: 16px;
+          font-weight: 600;
+      }
+      h1 { font-size: 2em; }
+      h3 { font-size: 1.5em; }
+      p { margin-top: 0; margin-bottom: 16px; }
+      strong { font-weight: 600; }
+      hr {
+          height: .25em;
+          padding: 0;
+          margin: 24px 0;
+          background-color: #d0d7de;
+          border: 0;
+      }
+      pre {
+          background-color: #f6f8fa;
+          border-radius: 6px;
+          padding: 16px;
+          overflow: auto;
+          font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
+          font-size: 85%;
+          line-height: 1.45;
+      }
+      code {
+          font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
+          font-size: 85%;
+          background-color: rgba(175,184,193,0.2);
+          border-radius: 6px;
+          padding: 0.2em 0.4em;
+      }
+      pre > code {
+          padding: 0;
+          margin: 0;
+          background-color: transparent;
+          border-radius: 0;
+          border: 0;
+      }
+      table {
+          border-collapse: collapse;
+          width: 100%;
+          margin-top: 0;
+          margin-bottom: 16px;
+          display: block;
+          overflow: auto;
+      }
+      th, td {
+          border: 1px solid #d0d7de;
+          padding: 8px 12px;
+          text-align: left;
+      }
+      thead {
+          background-color: #f6f8fa;
+          font-weight: 600;
+      }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>Documentação para o Desenvolvedor Frontend: Integração do Device Fingerprint</h1>
+
+  <p><strong>Objetivo:</strong> Para aumentar a segurança da plataforma e prevenir fraudes, como a auto-referência de afiliados (um usuário se cadastrando com o próprio código de indicação), o processo de registro de novos usuários agora exige uma "impressão digital" do dispositivo (<code>device fingerprint</code>).</p>
+
+  <p>Esta impressão digital é um identificador único gerado a partir de características do navegador e do dispositivo do usuário. Ela será usada no backend para comparar o dispositivo de quem se registra com o do afiliado que o indicou.</p>
+
+  <p>O frontend é responsável por gerar este identificador e enviá-lo durante a chamada para a API de registro.</p>
+
+  <hr>
+
+  <h3><strong>Passo 1: Instalar a Biblioteca FingerprintJS</strong></h3>
+  <p>A primeira etapa é adicionar a biblioteca oficial do FingerprintJS ao projeto frontend.</p>
+  <p>Execute um dos seguintes comandos no terminal do projeto:</p>
+  <pre><code class="language-sh"># Usando NPM
+npm install @fingerprintjs/fingerprintjs
+
+# Usando Yarn
+yarn add @fingerprintjs/fingerprintjs
+</code></pre>
+
+  <hr>
+
+  <h3><strong>Passo 2: Gerar o Identificador no Formulário de Registro</strong></h3>
+  <p>Na página ou componente de registro, você precisará importar a biblioteca e usá-la para obter o <code>visitorId</code> antes de enviar os dados do formulário para a API.</p>
+  <p>Este processo é assíncrono, então deve ser feito dentro de uma função <code>async</code>.</p>
+  <pre><code class="language-javascript">// Importe a biblioteca no seu componente de registro (ex: Register.js, Register.vue, etc.)
+import FingerprintJS from '@fingerprintjs/fingerprintjs';
+
+// ... dentro da sua lógica de componente ...
+
+// Função para obter o fingerprint
+async function getDeviceFingerprint() {
+  // Carrega o agente do FingerprintJS
+  const fp = await FingerprintJS.load();
+
+  // Obtém o resultado da identificação
+  const result = await fp.get();
+
+  // Extrai o ID único do visitante. É este valor que enviaremos para a API.
+  const visitorId = result.visitorId;
+
+  return visitorId;
+}
+</code></pre>
+
+  <hr>
+
+  <h3><strong>Passo 3: Integrar com a API de Registro</strong></h3>
+  <p>Ao submeter o formulário de registro, chame a função <code>getDeviceFingerprint()</code> e adicione o valor retornado ao corpo (payload) da sua requisição para a API, no campo <code>deviceFingerprint</code>.</p>
+
+  <h4><strong>Detalhes do Endpoint</strong></h4>
+  <ul>
+    <li><strong>Método:</strong> <code>POST</code></li>
+    <li><strong>URL:</strong> <code>/users</code></li>
+    <li><strong>Corpo da Requisição (JSON):</strong></li>
+  </ul>
+  <table>
+    <thead>
+    <tr>
+      <th>Campo</th>
+      <th>Tipo</th>
+      <th>Obrigatório?</th>
+      <th>Descrição</th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr>
+      <td><code>email</code></td>
+      <td><code>string</code></td>
+      <td>Sim</td>
+      <td>E-mail único do novo jogador.</td>
+    </tr>
+    <tr>
+      <td><code>password</code></td>
+      <td><code>string</code></td>
+      <td>Sim</td>
+      <td>Senha com no mínimo 6 caracteres.</td>
+    </tr>
+    <tr>
+      <td><code>cpf</code></td>
+      <td><code>string</code></td>
+      <td>Sim</td>
+      <td>CPF com 11 dígitos, sem formatação.</td>
+    </tr>
+    <tr>
+      <td><code>referralCode</code></td>
+      <td><code>string</code></td>
+      <td>Não</td>
+      <td>Código de indicação de um afiliado.</td>
+    </tr>
+    <tr>
+      <td><code>deviceFingerprint</code></td>
+      <td><code>string</code></td>
+      <td><strong>Sim (Novo!)</strong></td>
+      <td>O <code>visitorId</code> gerado pelo FingerprintJS.</td>
+    </tr>
+    </tbody>
+  </table>
+
+  <h4><strong>Exemplo Completo de Submissão de Formulário</strong></h4>
+  <p>Este é um exemplo de como a função que lida com a submissão do formulário de registro pode ser implementada.</p>
+  <pre><code class="language-javascript">import FingerprintJS from '@fingerprintjs/fingerprintjs';
+
+// Supondo que 'formData' seja um objeto com { email, password, cpf, referralCode }
+async function handleRegistrationSubmit(formData) {
+  try {
+    // 1. Gera o fingerprint do dispositivo
+    const fp = await FingerprintJS.load();
+    const result = await fp.get();
+    const visitorId = result.visitorId;
+
+    // 2. Monta o payload completo para a API
+    const apiPayload = {
+      ...formData,
+      deviceFingerprint: visitorId, // Adiciona o novo campo obrigatório
+    };
+
+    // 3. Envia a requisição para o backend
+    const response = await fetch('http://localhost:3000/users', { // Substitua pela URL da sua API
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(apiPayload),
+    });
+
+    const responseData = await response.json();
+
+    if (!response.ok) {
+      // Trata os erros retornados pela API
+      // Ex: Exibir a mensagem de erro para o usuário
+      console.error('Erro no registro:', responseData.message);
+      alert(`Erro: ${responseData.message}`); // Exemplo simples de feedback
+      return;
+    }
+
+    // Sucesso! Exibe a mensagem de sucesso e redireciona o usuário
+    console.log('Registro bem-sucedido:', responseData.message);
+    alert(responseData.message);
+    // Ex: Redirecionar para a página de login ou de "verifique seu e-mail"
+
+  } catch (error) {
+    console.error('Ocorreu um erro de rede ou de script:', error);
+    alert('Não foi possível completar o registro. Tente novamente mais tarde.');
+  }
+}
+</code></pre>
+
+  <h3><strong>Possíveis Respostas da API</strong></h3>
+  <p>O frontend deve estar preparado para tratar as seguintes respostas:</p>
+  <ul>
+    <li>
+      <p><strong><code>200 OK</code> (Sucesso):</strong> O registro foi bem-sucedido.</p>
+      <pre><code class="language-json">{ "message": "Registro realizado com sucesso. Verifique seu e-mail para ativar sua conta." }</code></pre>
+    </li>
+    <li>
+      <p><strong><code>403 Forbidden</code> (Fraude Detectada):</strong> Acontece se o <code>deviceFingerprint</code> do novo usuário for idêntico ao do afiliado cujo <code>referralCode</code> foi usado.</p>
+      <pre><code class="language-json">{ "message": "Auto-referência não é permitida.", "error": "Forbidden", "statusCode": 403 }</code></pre>
+    </li>
+    <li>
+      <p><strong><code>409 Conflict</code> (Conflito de Dados):</strong> O e-mail ou CPF já estão em uso.</p>
+      <pre><code class="language-json">{ "message": "O CPF fornecido já está em uso.", "error": "Conflict", "statusCode": 409 }</code></pre>
+    </li>
+    <li>
+      <p><strong><code>400 Bad Request</code> (Dados Inválidos):</strong> Geralmente por um <code>referralCode</code> que não existe ou falha na validação de algum campo.</p>
+      <pre><code class="language-json">{ "message": "O código de referência fornecido é inválido.", "error": "Bad Request", "statusCode": 400 }</code></pre>
+    </li>
+  </ul>
+</div>
+</body>
+</html>
